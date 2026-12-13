@@ -36,7 +36,7 @@ h1{font:800 clamp(30px,5vw,44px)/1.05 Archivo,sans-serif;font-stretch:112%;lette
 .sel b{color:var(--ink)}
 h2{font:800 20px/1.2 Archivo,sans-serif;font-stretch:112%;margin:26px 0 10px}
 .res{border-top:2px solid var(--ink)}
-.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:10px 4px;cursor:pointer;font:inherit}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 64px auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:10px 4px;cursor:pointer;font:inherit}
 .row .mini svg{width:64px;height:auto;display:block;color:var(--ink)}
 .row .nm{font:800 22px/1.15 Archivo,sans-serif;font-stretch:112%}
 .row .tn{font-size:14px;color:var(--mute)}
@@ -115,7 +115,7 @@ function search(){const ms=sel.map((_,s)=>midiOf(s)).filter(m=>m!=null);if(!ms.l
   const name=NN[r]+suf+(bass!==r?'/'+NN[bass]:'');out.push({r,suf,iv,cov,score,name,bass,bassRoot:bass===r})})
  out.sort((a,b)=>b.score-a.score);const top=out.slice(0,20);
  $('resTitle').textContent=`検索結果(${out.length}件${out.length>20?'中の上位20件':''})`;
- $('results').innerHTML=top.length?'<div class="res">'+top.map((c,i)=>`<button class="row" data-i="${i}"><span class="mini">${(()=>{const v=vcache(c.r,c.iv,c.bass)[0];return v?diagram(v):''})()}</span><span><span class="nm">${c.name}</span><br><span class="tn">${c.iv.map(x=>NN[(c.r+x)%12]).join(' ・ ')}</span></span><span class="pc">${Math.round(c.cov*100)}%<span class="meter"><i style="width:${Math.round(c.cov*100)}%"></i></span></span></button>`).join('')+'</div>':'<div class="empty">当てはまるコードが見つかりませんでした。</div>';
+ $('results').innerHTML=top.length?'<div class="res">'+top.map((c,i)=>`<button class="row" data-i="${i}"><span><span class="nm">${c.name}</span><br><span class="tn">${c.iv.map(x=>NN[(c.r+x)%12]).join(' ・ ')}</span></span><span class="mini">${(()=>{const v=vcache(c.r,c.iv,c.bass)[0];return v?diagram(v):''})()}</span><span class="pc">${Math.round(c.cov*100)}%<span class="meter"><i style="width:${Math.round(c.cov*100)}%"></i></span></span></button>`).join('')+'</div>':'<div class="empty">当てはまるコードが見つかりませんでした。</div>';
  lastRes=top;lastPcs=pcs}
 let lastRes=[],lastPcs=[];
 $('search').onclick=search;

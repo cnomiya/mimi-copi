@@ -32,6 +32,11 @@ h1{font:800 clamp(30px,5vw,44px)/1.05 Archivo,sans-serif;font-stretch:112%;lette
 .btn{font:600 16px Archivo,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
 .btn.pri{background:var(--ink);color:var(--bg)}
 .btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn.on{background:var(--red);border-color:var(--red);color:#fff}
+.heard{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-top:10px}
+.heard b{font:800 clamp(36px,8vw,56px)/1 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em;color:var(--red)}
+.heard span{font-size:14px;color:var(--mute)}
+.lv{height:6px;background:var(--line);border-radius:3px;overflow:hidden;width:160px}.lv i{display:block;height:100%;width:0;background:var(--red)}
 .sel{font-size:15px;color:var(--mute);margin-top:10px;min-height:24px}
 .sel b{color:var(--ink)}
 h2{font:800 20px/1.2 Archivo,sans-serif;font-stretch:112%;margin:26px 0 10px}
@@ -59,13 +64,15 @@ h2{font:800 20px/1.2 Archivo,sans-serif;font-stretch:112%;margin:26px 0 10px}
 <div class="band">
   <a href="../" style="color:inherit;font-size:14px">← mimi-copi</a>
   <h1>逆引きコード検索</h1>
-  <p class="lead">押さえている位置からコード名を探します。分かる弦だけでも大丈夫です。ミュートする弦は×を選び、選ばなかった弦は「分からない」として扱います。</p>
+  <p class="lead">押さえている位置からコード名を探します。「マイクで聴く」を押してギターを鳴らすと、聴こえたコードの押さえ方を指板に出します。分かる弦だけでも大丈夫です。ミュートする弦は×を選び、選ばなかった弦は「分からない」として扱います。</p>
   <div class="board" id="board" role="grid" aria-label="押さえる位置の入力"></div>
   <div class="ctl">
     <button class="btn pri" id="search">検索</button>
+    <button class="btn" id="mic">マイクで聴く</button>
     <button class="btn" id="play">試聴</button>
     <button class="btn" id="clear">クリア</button>
   </div>
+  <div class="heard" id="heard" hidden><b id="heardName">–</b><span id="heardSub">ギターをジャラーンと鳴らしてください</span><span class="lv"><i id="lv"></i></span></div>
   <div class="sel" id="sel"></div>
 </div>
 
@@ -123,6 +130,47 @@ function detail(c){const tones=c.iv.map(x=>`<span class="${lastPcs.includes((c.r
  return`<div class="tones">${tones}</div><div class="tn" style="margin-bottom:8px">赤枠は選んだ音です。下は${c.bassRoot?'根音':NN[c.bass]}を最低音にしたポジションです。</div><div class="pos">${pos}</div>`}
 $('play').onclick=()=>strum(sel.map(v=>typeof v==='number'?v:-1));
 
+
+/* ---------- microphone: strum → chord ---------- */
+const MIC={on:false};
+function salienceFrom(db,sr,N){const mag=new Float32Array(db.length);for(let k=0;k<db.length;k++)mag[k]=10**(db[k]/20);
+ const bin=f=>{const x=f*N/sr,k=Math.floor(x);if(k+1>=mag.length)return 0;return Math.max(mag[k],mag[k+1])};
+ const S=new Float64Array(128);for(let m=40;m<=88;m++){const f0=440*2**((m-69)/12);let v=0;for(let h=1;h<=6;h++)v+=bin(f0*h)/h**0.7;const fund=bin(f0),up=Math.max(bin(f0*2),bin(f0*3));S[m]=fund>0.2*up?v:v*0.15}
+ // suppress octave/fifth ghosts: subtract a share of lower partial owners
+ const T=S.slice();for(let m=88;m>=40;m--){for(const d of [12,19,24]){if(m-d>=40&&S[m-d]>S[m]*0.9)T[m]-=0.5*S[m]}}
+ return T}
+function chordFromSalience(T){const mx=Math.max(...T.slice(40,89));if(mx<=0)return null;const strong=[];for(let m=40;m<=88;m++)if(T[m]>mx*0.35&&T[m]>=T[m-1]&&T[m]>=T[m+1])strong.push(m);
+ if(!strong.length)return null;const c=new Float64Array(12);for(const m of strong)c[m%12]+=T[m]/mx;const bassM=strong[0],bass=bassM%12;
+ const cands=[];for(let r=0;r<12;r++)QS.forEach(([suf,iv],qi)=>{if(suf==='5')return;const t=new Float64Array(12);iv.forEach(i=>t[(r+i)%12]=1);
+  let dot=0,nc=0,nt=0;for(let i=0;i<12;i++){dot+=c[i]*t[i];nc+=c[i]*c[i];nt+=t[i]}const sc=dot/Math.sqrt(nc*nt)+(r===bass?0.06:0)-qi*0.004;cands.push({r,iv,suf,qi,sc})});
+ cands.sort((a,b)=>b.sc-a.sc);return{cands:cands.slice(0,4),bass,strong,T,mx}}
+function bestVoicing(res){let best=null;for(const c of res.cands.slice(0,3)){const bp=c.iv.map(i=>(c.r+i)%12).includes(res.bass)?res.bass:c.r;
+  for(const v of [...voicings(c.r,c.iv,bp,6),...(bp!==c.r?voicings(c.r,c.iv,c.r,3):[])]){let sum=0,n=0;for(let s=0;s<6;s++)if(v.f[s]>=0){sum+=Math.max(0,res.T[OPEN[s]+v.f[s]])/res.mx;n++}
+   const ms=new Set(v.f.map((f,s)=>f>=0?OPEN[s]+f:-1));const miss=res.strong.filter(m=>!ms.has(m)).length;
+   const sc=c.sc*3+sum/n+n*0.03-miss*0.08;if(!best||sc>best.sc)best={sc,v,c,bp}}}
+ return best}
+async function startMic(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('heard').hidden=false;$('heardSub').textContent='この表示環境ではマイクを使えません。';return}
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();await ac.resume();const src=ac.createMediaStreamSource(stream);
+  const an=ac.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=0;src.connect(an);const tdA=ac.createAnalyser();tdA.fftSize=1024;src.connect(tdA);
+  Object.assign(MIC,{on:true,stream,ac,an,tdA,db:new Float32Array(an.frequencyBinCount),td:new Float32Array(tdA.fftSize),avg:1e-4,last:0,pend:0,acc:null,cnt:0});
+  $('mic').classList.add('on');$('mic').textContent='止める';$('heard').hidden=false;$('heardSub').textContent='ギターをジャラーンと鳴らしてください';
+  MIC.timer=setInterval(micTick,40)}
+ catch(e){console.error(e);$('heard').hidden=false;$('heardSub').textContent='マイクを使えませんでした。ブラウザのマイク許可を確認してください。'}}
+function micTick(){const M=MIC;M.tdA.getFloatTimeDomainData(M.td);let e=0;for(const v of M.td)e+=v*v;const rms=Math.sqrt(e/M.td.length);
+ $('lv').style.width=Math.min(100,rms*400)+'%';const now=performance.now();
+ if(rms>0.012&&rms>M.avg*2.2&&now-M.last>350){M.last=now;M.pend=now+120;M.acc=null;M.cnt=0;$('heardSub').textContent='判定中…'}
+ M.avg=M.avg*0.92+rms*0.08;
+ if(M.pend&&now>=M.pend){M.an.getFloatFrequencyData(M.db);const T=salienceFrom(M.db,M.ac.sampleRate,M.an.fftSize);
+  if(!M.acc)M.acc=T;else for(let i=0;i<128;i++)M.acc[i]+=T[i];M.cnt++;
+  if(M.cnt>=4){M.pend=0;const res=chordFromSalience(M.acc);if(res)applyHeard(res)}else M.pend=now+60}}
+function applyHeard(res){const b=bestVoicing(res);const c=res.cands[0];if(!b){$('heardName').textContent=NN[c.r]+c.suf;return}
+ const nm=NN[b.c.r]+b.c.suf+(b.bp!==b.c.r?'/'+NN[b.bp]:'');$('heardName').textContent=nm;
+ $('heardSub').textContent='聴こえた音: '+[...new Set(res.strong.map(m=>NN[m%12]))].join(' ')+(res.cands[1]?` ・ 次点: ${NN[res.cands[1].r]+res.cands[1].suf}`:'');
+ sel=b.v.f.map(f=>f<0?'x':f);paint();search()}
+function stopMic(){if(!MIC.on)return;clearInterval(MIC.timer);MIC.stream.getTracks().forEach(t=>t.stop());try{MIC.ac.close()}catch(_){}MIC.on=false;
+ $('mic').classList.remove('on');$('mic').textContent='マイクで聴く';$('lv').style.width='0';$('heardSub').textContent='止めました。'}
+$('mic').onclick=()=>MIC.on?stopMic():startMic();
 buildBoard();search();
 window.__f={search,voicings,get sel(){return sel},set sel(v){sel=v;paint()}};
 }

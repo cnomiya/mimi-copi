@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mimi-copi</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#a3a3a3);--red:light-dark(#e4002b,#ff4d6a)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px max(5vw,16px)}
+h1{font:800 clamp(36px,8vw,56px)/1.05 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em;margin:0 0 8px;border-top:6px solid var(--ink);padding-top:12px}
+p{color:var(--mute);margin:0 0 24px}
+a.card{display:block;border:2px solid var(--ink);border-radius:12px;padding:18px 20px;margin-bottom:14px;color:inherit;text-decoration:none}
+a.card:hover,a.card:focus-visible{border-color:var(--red);outline:none}
+a.card b{display:block;font:800 24px/1.2 Archivo,sans-serif;font-stretch:112%;color:var(--red)}
+a.card span{font-size:15px;color:var(--mute)}
+</style></head><body><main>
+<h1>mimi-copi</h1>
+<p>ギターで耳コピするための道具箱です。解析はすべて端末の中で行います。</p>
+<a class="card" href="chords/"><b>コード耳コピ帳</b><span>曲のコード進行を推定し、カポ位置と押さえ方つきで表示します。</span></a>
+<a class="card" href="notes/"><b>ギター押さえ方表示</b><span>鳴っている音を和音も含めて拾い、指板とTAB譜でどこを押さえるかを表示します。</span></a>
+</main></body></html>

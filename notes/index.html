@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ギター押さえ方表示</title>
+<meta name="claude:search" content="曲の音声ファイルから鳴っている音符を複数同時に聴き取り、ギターの指板とTAB譜でどこを押さえるかを表示する練習用ツール。再生に合わせて今の音が指板上に赤い点で光る。耳コピ、TAB譜作成、音符認識。">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday hobby practice
+   IDEA a guitar neck and a printed TAB sheet on a music stand
+   PICTURE the fretboard drawn large, lit with the notes sounding now
+   COLOUR and TYPE rosewood neck, white ground, signal red notes; Archivo wide 800 + Archivo
+   LAYOUT controls, then neck full width, then scrolling TAB and note list; same order on phone */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#a3a3a3);--line:light-dark(#d9d9d9,#333);--wood:light-dark(#3b2a20,#2a1e17);--fret:#c9c2b8;--str:#e9e2d6;--red:light-dark(#e4002b,#ff4d6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:20px max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(30px,5vw,44px)/1.05 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em;margin:0 0 6px;border-top:6px solid var(--ink);padding-top:12px;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 14px;font-size:15px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.btn{font:600 16px Archivo,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.on{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.4}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+label.f{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+select{font:16px Archivo,sans-serif;min-height:44px;padding:0 10px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:120px;accent-color:var(--red)}
+#status{font-size:14px;color:var(--mute);min-height:22px;margin-top:8px}
+.bar{height:4px;background:var(--line);border-radius:2px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--red)}
+audio{width:100%;margin-top:10px}
+.now{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin:6px 0 10px}
+.now b{font:800 clamp(28px,6vw,44px)/1.1 Archivo,sans-serif;font-stretch:112%;color:var(--red);letter-spacing:-.02em}
+.now span{color:var(--mute);font-size:15px}
+.neck{position:relative;height:clamp(170px,26vw,240px)}
+.neck svg{position:absolute;inset:0;width:100%;height:100%}
+h2{font:800 20px/1.2 Archivo,sans-serif;font-stretch:112%;margin:26px 0 10px}
+.tabwrap{overflow-x:auto;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);scroll-behavior:smooth}
+.tab{display:flex;width:max-content;font:600 15px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.lab,.col{display:grid;grid-template-rows:repeat(6,24px) 20px}
+.lab{position:sticky;left:0;background:var(--bg);padding:0 8px;color:var(--mute);z-index:1}
+.lab div,.col div{display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+.lab div{background:none}
+.col{width:36px;cursor:pointer;border:0;padding:0;background:none;color:var(--ink);font:inherit}
+.col div span{background:var(--bg);padding:0 2px}
+.col .t{background:none;font-size:13px;color:var(--mute);font-weight:400}
+.col.cur{background:color-mix(in srgb,var(--red) 16%,transparent)}
+.col.cur div span{background:var(--red);color:#fff;border-radius:3px}
+.col .oct span{text-decoration:underline dotted}
+.empty{color:var(--mute);border:1px dashed var(--line);border-radius:8px;padding:20px;text-align:center}
+.note{font-size:13px;color:var(--mute);margin-top:20px}
+.note p{margin:4px 0}
+</style></head><body>
+
+<div class="band">
+  <a href="../" style="color:inherit;font-size:14px">← mimi-copi</a>
+  <h1>ギター押さえ方表示</h1>
+  <p class="lead">曲ファイルを読み込むと、鳴っている音を和音も含めて聴き取り、ギターのどこを押さえるかを指板とTAB譜で表示します。</p>
+  <div class="ctl">
+    <button class="btn pri" id="pick">曲ファイルを選ぶ</button>
+    <input type="file" id="file" accept="audio/*,video/mp4,.m4a,.mp3,.wav,.aac" hidden>
+    <button class="btn" id="mic">マイクで聴く</button>
+    <label class="f">同時に出す音 <select id="maxn"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option></select></label>
+    <label class="f">拾う量 <input type="range" id="sens" min="0" max="10" value="5"></label>
+  </div>
+  <div id="status">モデル(約0.9MB)は最初の解析時に読み込みます。</div>
+  <div class="bar" id="bar" hidden><i id="barI"></i></div>
+  <audio id="player" controls hidden></audio>
+</div>
+
+<div class="band">
+  <div class="now"><b id="nowNames">–</b><span id="nowSub">再生すると今鳴っている音がここと指板に出ます</span></div>
+  <div class="neck" id="neck"><svg id="neckSvg" aria-label="ギターの指板"></svg></div>
+  <h2>TAB譜</h2>
+  <div id="tabArea"><div class="empty">まだ曲がありません。上のボタンから曲ファイルを選んでください。</div></div>
+  <div class="note">
+    <p>TAB譜は下の線が6弦(低いE)です。数字はフレット、0は開放弦です。点線の下線はギターの音域外の音を1オクターブずらしたものです。</p>
+    <p>同時に鳴る音は、1本の弦に1音、手の幅が4フレット程度に収まり、前の位置から大きく動かない押さえ方を選んでいます。解析はこの端末の中だけで行い、音声はどこにも送りません。音符認識にはSpotifyのBasic Pitch(Apache-2.0)を使っています。</p>
+  </div>
+</div>
+
+<script src="bp.js"></script>
+<script src="model.js"></script>
+<script>
+{
+const NN=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const nname=m=>NN[m%12]+(Math.floor(m/12)-1);
+const OPEN=[40,45,50,55,59,64]; // string index 0 = 6th (low E)
+const MAXF=15;
+const $=id=>document.getElementById(id);
+const st={notes:[],events:[],cur:-1,prevCenter:5,src:'none'};
+
+/* ---------- model ---------- */
+let bpInst=null;
+async function getBP(){if(bpInst)return bpInst;const {tf,BasicPitch}=window.BP;
+ try{await tf.setBackend('webgl');}catch(e){await tf.setBackend('cpu')}await tf.ready();
+ const M=window.BP_MODEL,b=atob(window.BP_W),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+ const model=await tf.loadGraphModel(tf.io.fromMemory({...M,weightData:u.buffer}));bpInst=new BasicPitch(model);return bpInst}
+async function to22k(buf){const len=Math.ceil(buf.duration*22050);const Off=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ const oc=new Off(1,len,22050);const s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start();
+ const r=await new Promise((res,rej)=>{const p=oc.startRendering();if(p&&p.then)p.then(res,rej);else oc.oncomplete=e=>res(e.renderedBuffer)});
+ return r.getChannelData(0)}
+function thresholds(){const s=+$('sens').value;return{on:0.8-s*0.05,fr:0.5-s*0.025}}
+async function transcribe(x,progress){const bp=await getBP();const {outputToNotesPoly,addPitchBendsToNoteEvents,noteFramesToTime}=window.BP;
+ const F=[],O=[],C=[];await bp.evaluateModel(x,(f,o,c)=>{F.push(...f);O.push(...o);C.push(...c)},p=>progress&&progress(p));
+ st.raw={F,O,C};return framesToNotes()}
+function framesToNotes(){if(!st.raw)return[];const {outputToNotesPoly,addPitchBendsToNoteEvents,noteFramesToTime}=window.BP;const t=thresholds();
+ const ns=noteFramesToTime(addPitchBendsToNoteEvents(st.raw.C,outputToNotesPoly(st.raw.F,st.raw.O,t.on,t.fr,11,false))).map(n=>({s:n.startTimeSeconds,d:n.durationSeconds,m:n.pitchMidi,a:n.amplitude})).sort((a,b)=>a.s-b.s);
+ return dropOvertones(ns)}
+function dropOvertones(ns){ns=ns.filter(n=>!ns.some(k=>k!==n&&k.m===n.m&&k.s<n.s-0.05&&k.s+k.d>=n.s-0.15&&n.a<k.a*0.9));return ns.filter(n=>!ns.some(k=>k!==n&&k.a>=n.a*0.8&&k.s<=n.s+0.12&&k.s+k.d>n.s&&[12,19,24,28,31].includes(n.m-k.m)))}
+
+/* ---------- events & fingering ---------- */
+function buildEvents(notes,maxn){const ev=[];let g=null;
+ for(const n of notes){if(g&&n.s-g.s<0.12){g.ns.push(n);g.e=Math.max(g.e,n.s+n.d)}else{g={s:n.s,e:n.s+n.d,ns:[n]};ev.push(g)}}
+ ev.forEach(g=>{const by={};g.ns.forEach(n=>{if(!by[n.m]||by[n.m].a<n.a)by[n.m]=n});const mx=Math.max(...Object.values(by).map(n=>n.a));g.ns=Object.values(by).filter(n=>n.a>=mx*0.35).sort((a,b)=>b.a-a.a).slice(0,maxn)});
+ let c=5;ev.forEach(g=>{g.fing=finger(g.ns.map(n=>n.m),c);const fr=g.fing.filter(p=>p.f>0).map(p=>p.f);if(fr.length)c=fr.reduce((a,b)=>a+b)/fr.length});
+ ev.forEach((g,i)=>g.end=Math.max(g.e,ev[i+1]?Math.min(ev[i+1].s,g.s+0.1):g.e));return ev}
+function fold(m){let o=0;while(m<OPEN[0]){m+=12;o=1}while(m>OPEN[5]+MAXF){m-=12;o=1}return{m,o}}
+function finger(ms,center){let list=[...new Set(ms)];
+ while(list.length){const notes=list.map(fold);const best=search(notes,center);if(best)return best;list=list.slice(0,-1)}return[]}
+function search(notes,center){let best=null,bc=1e9;const used=new Array(6).fill(false),cur=[];
+ (function dfs(i){if(i===notes.length){const fr=cur.filter(p=>p.f>0).map(p=>p.f);let span=0,avg=center;if(fr.length){span=Math.max(...fr)-Math.min(...fr);avg=fr.reduce((a,b)=>a+b)/fr.length}
+   let cost=span*0.6+(span>3?(span-3)*5:0)+avg*0.08+Math.abs(avg-center)*0.25-0.25*(cur.length-fr.length);
+   if(cost<bc){bc=cost;best=cur.map(p=>({...p}))}return}
+  for(let s=0;s<6;s++){if(used[s])continue;const f=notes[i].m-OPEN[s];if(f<0||f>MAXF)continue;used[s]=true;cur.push({s,f,m:notes[i].m,o:notes[i].o});dfs(i+1);cur.pop();used[s]=false}})(0);
+ return best}
+
+/* ---------- neck drawing ---------- */
+const svg=$('neckSvg');
+function drawNeck(){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const ev=st.events[st.cur];const fing=ev?ev.fing:[];
+ let nf=W<560?12:15;const hi=Math.max(0,...fing.map(p=>p.f));if(hi>nf)nf=MAXF;
+ const L=22,R=8,T=20,B=28,nutX=L+30,fw=(W-nutX-R)/nf,sh=(H-T-B)/5;
+ const ink=getComputedStyle(document.body).color;let s='';
+ s+=`<rect x="${nutX}" y="${T-8}" width="${W-nutX-R}" height="${sh*5+16}" rx="3" fill="var(--wood)"/>`;
+ [3,5,7,9,15].forEach(f=>{if(f<=nf)s+=`<circle cx="${nutX+(f-.5)*fw}" cy="${T+sh*2.5}" r="5" fill="#d8cfc2" opacity=".55"/>`});
+ if(12<=nf)[1.5,3.5].forEach(k=>s+=`<circle cx="${nutX+11.5*fw}" cy="${T+sh*k}" r="5" fill="#d8cfc2" opacity=".55"/>`);
+ s+=`<rect x="${nutX-5}" y="${T-8}" width="6" height="${sh*5+16}" fill="#efe9df"/>`;
+ for(let f=1;f<=nf;f++)s+=`<line x1="${nutX+f*fw}" x2="${nutX+f*fw}" y1="${T-8}" y2="${T+sh*5+8}" stroke="var(--fret)" stroke-width="2"/>`;
+ for(let f=1;f<=nf;f++)if(W>=560||f%2===1||f===12)s+=`<text x="${nutX+(f-.5)*fw}" y="${H-6}" font-size="13" text-anchor="middle" fill="${ink}" opacity=".6">${f}</text>`;
+ for(let i=0;i<6;i++){const y=T+sh*(5-i);s+=`<line x1="${nutX}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--str)" stroke-width="${1+ (5-i)*0}" opacity=".9"/>`;
+  s+=`<text x="${L-12}" y="${y+5}" font-size="13" text-anchor="middle" fill="${ink}" opacity=".6">${6-i}</text>`}
+ const r=Math.min(sh*0.46,fw*0.42,15);
+ fing.forEach(p=>{const y=T+sh*(5-p.s);const x=p.f===0?nutX-14:nutX+(p.f-.5)*fw;
+  if(p.f===0)s+=`<circle cx="${x}" cy="${y}" r="${r*0.8}" fill="var(--bg)" stroke="var(--red)" stroke-width="3"/>`;
+  else s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="var(--red)"/>`;
+  if(r>=10)s+=`<text x="${x}" y="${y+4}" font-size="${Math.min(12,r*0.85)}" text-anchor="middle" font-weight="700" fill="${p.f===0?'var(--red)':'#fff'}">${NN[p.m%12]}</text>`});
+ svg.innerHTML=s}
+const neckRO=new ResizeObserver(drawNeck);neckRO.observe($('neck'));
+
+/* ---------- TAB ---------- */
+const fmt=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+function renderTab(){const ev=st.events;if(!ev.length){$('tabArea').innerHTML=st.src==='none'?'<div class="empty">まだ曲がありません。上のボタンから曲ファイルを選んでください。</div>':'<div class="empty">音を拾えませんでした。「拾う量」を右に動かしてみてください。</div>';return}
+ let lastT=-9;const cols=ev.map((g,i)=>{const cells=[5,4,3,2,1,0].map(s=>{const p=g.fing.find(q=>q.s===s);return`<div${p&&p.o?' class="oct"':''}>${p?`<span>${p.f}</span>`:''}</div>`}).join('');
+  let t='';if(g.s-lastT>=4){t=fmt(g.s);lastT=g.s}return`<button class="col" data-i="${i}" aria-label="${fmt(g.s)}">${cells}<div class="t">${t}</div></button>`}).join('');
+ $('tabArea').innerHTML=`<div class="tabwrap" id="tabwrap"><div class="tab"><div class="lab">${['1','2','3','4','5','6'].map(x=>`<div>${x}</div>`).join('')}<div></div></div>${cols}</div></div>`;
+ st.cur=-1;show(-1)}
+function show(i){if(i===st.cur&&i>=0)return;const old=document.querySelector('.col.cur');if(old)old.classList.remove('cur');st.cur=i;const g=st.events[i];
+ if(!g){$('nowNames').textContent='–';drawNeck();return}
+ const el=document.querySelector(`.col[data-i="${i}"]`);if(el){el.classList.add('cur');const w=$('tabwrap');const x=el.offsetLeft-w.clientWidth/2;if(Math.abs(w.scrollLeft-x)>w.clientWidth*0.3)w.scrollLeft=x}
+ const ms=[...g.fing].sort((a,b)=>a.m-b.m);$('nowNames').textContent=ms.map(p=>nname(p.m)).join(' ')||'–';
+ $('nowSub').textContent=ms.map(p=>`${6-p.s}弦${p.f}フレット`).join(' / ');drawNeck()}
+function idxAt(t){const ev=st.events;let lo=0,hi=ev.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(ev[m].s<=t+0.02){r=m;lo=m+1}else hi=m-1}
+ if(r>=0&&t>ev[r].end+0.6)return -1;return r}
+function rebuild(){st.events=buildEvents(st.notes,+$('maxn').value);renderTab();if(!player.hidden)show(idxAt(player.currentTime))}
+
+/* ---------- file ---------- */
+const player=$('player');
+function prog(p,label){$('bar').hidden=false;$('barI').style.width=Math.round(p*100)+'%';$('status').textContent=`${label} ${Math.round(p*100)}%`}
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stopMic();
+ try{$('status').textContent='読み込み中…';const ab=await f.arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();
+  const buf=await new Promise((res,rej)=>ac.decodeAudioData(ab,res,rej));try{ac.close()}catch(_){}
+  const x=await to22k(buf);$('status').textContent='モデルを準備中…';
+  st.notes=await transcribe(x,p=>prog(p,'音を聴き取り中…'));st.src='file';$('bar').hidden=true;
+  player.src=URL.createObjectURL(f);player.hidden=false;rebuild();
+  $('status').textContent=`${f.name}(${fmt(buf.duration)})から${st.notes.length}個の音を拾いました。再生すると指板が追いかけます。`}
+ catch(err){console.error(err);$('bar').hidden=true;$('status').textContent='解析できませんでした。mp3・m4a・wav をお試しください。'}};
+const tick=()=>{if(!player.hidden&&!player.paused)show(idxAt(player.currentTime));requestAnimationFrame(tick)};requestAnimationFrame(tick);
+player.onseeked=()=>show(idxAt(player.currentTime));
+$('tabArea').onclick=e=>{const c=e.target.closest('.col');if(!c)return;const i=+c.dataset.i;if(!player.hidden){player.currentTime=st.events[i].s+0.005}show(i)};
+$('maxn').onchange=rebuild;
+$('sens').onchange=()=>{if(st.raw&&st.src==='file'){st.notes=framesToNotes();rebuild()}};
+document.addEventListener('keydown',e=>{if(!st.events.length||e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')show(Math.min(st.events.length-1,st.cur+1));if(e.key==='ArrowLeft')show(Math.max(0,st.cur-1))});
+
+/* ---------- microphone (needs a page that allows the mic) ---------- */
+const mic={on:false};
+async function startMic(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('status').textContent='この表示環境ではマイクを使えません。曲ファイルを選んでください。';return}
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();await ac.resume();$('status').textContent='モデルを準備中…';await getBP();
+  const node=ac.createScriptProcessor(4096,1,1);const src=ac.createMediaStreamSource(stream);src.connect(node);node.connect(ac.destination);
+  Object.assign(mic,{on:true,stream,ac,node,buf:[],len:0,t:0,busy:false});st.notes=[];st.events=[];st.src='mic';st.raw=null;player.pause();player.hidden=true;renderTab();
+  $('mic').classList.add('on');$('mic').textContent='止める';$('status').textContent='聴いています。約2秒遅れて表示します。';
+  node.onaudioprocess=ev=>{const d=ev.inputBuffer.getChannelData(0);ev.outputBuffer.getChannelData(0).fill(0);mic.buf.push(new Float32Array(d));mic.len+=d.length;
+   if(mic.len>=ac.sampleRate*2&&!mic.busy){const all=new Float32Array(mic.len);let o=0;mic.buf.forEach(b=>{all.set(b,o);o+=b.length});mic.buf=[];mic.len=0;chunk(all,ac.sampleRate)}}}
+ catch(err){console.error(err);$('status').textContent='マイクを使えませんでした。この表示環境ではマイクが許可されていない可能性があります。'}}
+async function chunk(x,sr){mic.busy=true;try{const ab=mic.ac.createBuffer(1,x.length,sr);ab.copyToChannel?ab.copyToChannel(x,0):ab.getChannelData(0).set(x);
+  const y=await to22k(ab);const t0=mic.t;mic.t+=x.length/sr;const ns=(await transcribe(y)).map(n=>({...n,s:n.s+t0}));st.notes.push(...ns);
+  st.events=buildEvents(st.notes,+$('maxn').value);renderTab();if(st.events.length)show(st.events.length-1);
+  const w=$('tabwrap');if(w)w.scrollLeft=w.scrollWidth}catch(e){console.error(e)}mic.busy=false}
+function stopMic(){if(!mic.on)return;mic.node.disconnect();mic.stream.getTracks().forEach(t=>t.stop());try{mic.ac.close()}catch(_){}mic.on=false;
+ $('mic').classList.remove('on');$('mic').textContent='マイクで聴く';$('status').textContent=`${st.notes.length}個の音を記録しました。TAB譜をタップすると指板に出ます。`}
+$('mic').onclick=()=>mic.on?stopMic():startMic();
+drawNeck();
+window.__g={st,transcribe,buildEvents,finger};
+}
+</script>
+</body></html>

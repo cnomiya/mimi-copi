@@ -36,7 +36,8 @@ h1{font:800 clamp(30px,5vw,44px)/1.05 Archivo,sans-serif;font-stretch:112%;lette
 .sel b{color:var(--ink)}
 h2{font:800 20px/1.2 Archivo,sans-serif;font-stretch:112%;margin:26px 0 10px}
 .res{border-top:2px solid var(--ink)}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:10px 4px;cursor:pointer;font:inherit}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:10px 4px;cursor:pointer;font:inherit}
+.row .mini svg{width:64px;height:auto;display:block;color:var(--ink)}
 .row .nm{font:800 22px/1.15 Archivo,sans-serif;font-stretch:112%}
 .row .tn{font-size:14px;color:var(--mute)}
 .row .pc{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -111,10 +112,10 @@ function search(){const ms=sel.map((_,s)=>midiOf(s)).filter(m=>m!=null);if(!ms.l
  const pcs=[...new Set(ms.map(m=>m%12))],bass=Math.min(...ms)%12;const out=[];
  for(let r=0;r<12;r++)QS.forEach(([suf,iv],qi)=>{const cp=iv.map(i=>(r+i)%12);if(!pcs.every(p=>cp.includes(p)))return;
   const cov=pcs.length/cp.length;let score=cov+(bass===r?0.04:0)-qi*0.004-(suf==='5'&&pcs.length<2?1:0);
-  const name=NN[r]+suf+(bass!==r?'/'+NN[bass]:'');out.push({r,suf,iv,cov,score,name,bassRoot:bass===r})})
+  const name=NN[r]+suf+(bass!==r?'/'+NN[bass]:'');out.push({r,suf,iv,cov,score,name,bass,bassRoot:bass===r})})
  out.sort((a,b)=>b.score-a.score);const top=out.slice(0,20);
  $('resTitle').textContent=`検索結果(${out.length}件${out.length>20?'中の上位20件':''})`;
- $('results').innerHTML=top.length?'<div class="res">'+top.map((c,i)=>`<button class="row" data-i="${i}"><span><span class="nm">${c.name}</span><br><span class="tn">${c.iv.map(x=>NN[(c.r+x)%12]).join(' ・ ')}</span></span><span class="pc">${Math.round(c.cov*100)}%<span class="meter"><i style="width:${Math.round(c.cov*100)}%"></i></span></span></button>`).join('')+'</div>':'<div class="empty">当てはまるコードが見つかりませんでした。</div>';
+ $('results').innerHTML=top.length?'<div class="res">'+top.map((c,i)=>`<button class="row" data-i="${i}"><span class="mini">${(()=>{const v=vcache(c.r,c.iv,c.bass)[0];return v?diagram(v):''})()}</span><span><span class="nm">${c.name}</span><br><span class="tn">${c.iv.map(x=>NN[(c.r+x)%12]).join(' ・ ')}</span></span><span class="pc">${Math.round(c.cov*100)}%<span class="meter"><i style="width:${Math.round(c.cov*100)}%"></i></span></span></button>`).join('')+'</div>':'<div class="empty">当てはまるコードが見つかりませんでした。</div>';
  lastRes=top;lastPcs=pcs}
 let lastRes=[],lastPcs=[];
 $('search').onclick=search;
@@ -125,14 +126,15 @@ $('results').onclick=e=>{const pb=e.target.closest('[data-v]');if(pb){strum(JSON
 
 /* ---------- detail: tones + 3 positions ---------- */
 function detail(c){const tones=c.iv.map(x=>`<span class="${lastPcs.includes((c.r+x)%12)?'hit':''}">${NN[(c.r+x)%12]}<small>${ivName(x,c.iv)}</small></span>`).join('');
- const vs=voicings(c.r,c.iv);
+ const vs=vcache(c.r,c.iv,c.bass);
  const pos=vs.length?vs.map(v=>`<figure>${diagram(v)}<button data-v="${JSON.stringify(v.f)}">試聴</button></figure>`).join(''):'<p class="tn">押さえやすい形が見つかりませんでした。</p>';
- return`<div class="tones">${tones}</div><div class="tn" style="margin-bottom:8px">赤枠は選んだ音です。下は根音を最低音にしたポジションです。</div><div class="pos">${pos}</div>`}
-function voicings(root,iv){const pcs=iv.map(i=>(root+i)%12);const opt=iv.length>=4?[(root+7)%12]:[];const need=pcs.filter(p=>!opt.includes(p));const found=[];
+ return`<div class="tones">${tones}</div><div class="tn" style="margin-bottom:8px">赤枠は選んだ音です。下は${c.bassRoot?'根音':NN[c.bass]}を最低音にしたポジションです。</div><div class="pos">${pos}</div>`}
+const VC={};function vcache(r,iv,b){const k=r+':'+iv.join(',')+':'+b;return VC[k]||(VC[k]=voicings(r,iv,b))}
+function voicings(root,iv,bassPc){if(bassPc==null)bassPc=root;const pcs=iv.map(i=>(root+i)%12);const opt=iv.length>=4?[(root+7)%12]:[];const need=pcs.filter(p=>!opt.includes(p));const found=[];
  for(let b=0;b<=10;b++){const cand=[];for(let s=0;s<6;s++){const c=b<=3?[-1,0]:[-1];for(let f=Math.max(1,b);f<=b+3;f++)c.push(f);cand.push([...new Set(c)])}
   const cur=new Array(6);(function rec(s){if(s<0){eval1(cur,b);return}for(const f of cand[s]){cur[s]=f;rec(s-1)}})(5)}
  function eval1(f,b){const snd=[];for(let s=5;s>=0;s--)if(f[s]>=0)snd.push(s);if(snd.length<Math.min(4,pcs.length+1)&&!(iv.length===2&&snd.length>=2))return;
-  const low=snd[0];if((OPEN[low]+f[low])%12!==root)return;
+  const low=snd[0];if((OPEN[low]+f[low])%12!==bassPc)return;
   for(let k=0;k<snd.length-1;k++)if(snd[k]-snd[k+1]!==1)return; // no muted string inside
   const got=new Set(snd.map(s=>(OPEN[s]+f[s])%12));if(!need.every(p=>got.has(p)))return;if([...got].some(p=>!pcs.includes(p)))return;
   const fr=snd.map(s=>f[s]).filter(x=>x>0);const lo=fr.length?Math.min(...fr):0,hi=fr.length?Math.max(...fr):0;if(hi-lo>3)return;

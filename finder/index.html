@@ -144,10 +144,10 @@ function chordFromSalience(T){const mx=Math.max(...T.slice(40,89));if(mx<=0)retu
  const cands=[];for(let r=0;r<12;r++)QS.forEach(([suf,iv],qi)=>{if(suf==='5')return;const t=new Float64Array(12);iv.forEach(i=>t[(r+i)%12]=1);
   let dot=0,nc=0,nt=0;for(let i=0;i<12;i++){dot+=c[i]*t[i];nc+=c[i]*c[i];nt+=t[i]}const sc=dot/Math.sqrt(nc*nt)+(r===bass?0.06:0)-qi*0.004;cands.push({r,iv,suf,qi,sc})});
  cands.sort((a,b)=>b.sc-a.sc);return{cands:cands.slice(0,4),bass,strong,T,mx}}
-function bestVoicing(res){let best=null;for(const c of res.cands.slice(0,3)){const bp=c.iv.map(i=>(c.r+i)%12).includes(res.bass)?res.bass:c.r;
-  for(const v of [...voicings(c.r,c.iv,bp,6),...(bp!==c.r?voicings(c.r,c.iv,c.r,3):[])]){let sum=0,n=0;for(let s=0;s<6;s++)if(v.f[s]>=0){sum+=Math.max(0,res.T[OPEN[s]+v.f[s]])/res.mx;n++}
+function bestVoicing(res){let best=null;const top=res.cands[0].sc;for(const c of res.cands.slice(0,3).filter(c=>c.sc>=top-0.03)){const bp=c.iv.map(i=>(c.r+i)%12).includes(res.bass)?res.bass:c.r;
+  for(const v of [...voicings(c.r,c.iv,bp,6),...(bp!==c.r?voicings(c.r,c.iv,c.r,3):[])]){let sum=0,n=0,quiet=0;for(let s=0;s<6;s++)if(v.f[s]>=0){const t=Math.max(0,res.T[OPEN[s]+v.f[s]])/res.mx;sum+=t;n++;if(t<0.1)quiet++}
    const ms=new Set(v.f.map((f,s)=>f>=0?OPEN[s]+f:-1));const miss=res.strong.filter(m=>!ms.has(m)).length;
-   const sc=c.sc*3+sum/n+n*0.03-miss*0.08;if(!best||sc>best.sc)best={sc,v,c,bp}}}
+   const opens=v.f.filter(x=>x===0).length,fr=v.f.filter(x=>x>0),hiF=fr.length?Math.max(...fr):0;const sc=c.sc*3+sum/n+n*0.03-miss*0.08+opens*0.12-hiF*0.03-quiet*0.2;if(!best||sc>best.sc)best={sc,v,c,bp}}}
  return best}
 async function startMic(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('heard').hidden=false;$('heardSub').textContent='この表示環境ではマイクを使えません。';return}
  try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});

@@ -41,14 +41,20 @@ h1{font:800 clamp(30px,5vw,44px)/1.05 Archivo,sans-serif;font-stretch:112%;lette
 .sel b{color:var(--ink)}
 h2{font:800 20px/1.2 Archivo,sans-serif;font-stretch:112%;margin:26px 0 10px}
 .res{border-top:2px solid var(--ink)}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 64px auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:10px 4px;cursor:pointer;font:inherit}
-.row .mini svg{width:64px;height:auto;display:block;color:var(--ink)}
+.item{border-bottom:1px solid var(--line);padding-bottom:10px}
+.minis{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:0 4px}
+.fig{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:4px 4px 2px;cursor:pointer;color:var(--ink);text-align:center;font:inherit}
+.fig svg{width:72px;height:auto;display:block}
+.fig small{font-size:12px;color:var(--mute)}
+.fig:focus-visible,.more:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.more{font:600 14px Archivo,sans-serif;min-height:44px;padding:0 12px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;align-self:center}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;background:none;color:var(--ink);text-align:left;padding:10px 4px;cursor:pointer;font:inherit}
 .row .nm{font:800 22px/1.15 Archivo,sans-serif;font-stretch:112%}
 .row .tn{font-size:14px;color:var(--mute)}
 .row .pc{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .meter{height:4px;background:var(--line);border-radius:2px;margin-top:4px;width:100px}.meter i{display:block;height:100%;background:var(--red);border-radius:2px}
 .row.open{background:var(--soft)}
-.det{background:var(--soft);border-bottom:1px solid var(--line);padding:6px 12px 16px}
+.det{background:var(--soft);padding:6px 12px 12px;margin-bottom:8px}
 .tones{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
 .tones span{border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--bg);font-size:15px}
 .tones span small{color:var(--mute);margin-left:4px}
@@ -79,7 +85,7 @@ h2{font:800 20px/1.2 Archivo,sans-serif;font-stretch:112%;margin:26px 0 10px}
 <div class="band">
   <h2 id="resTitle">検索結果</h2>
   <div id="results"><div class="empty">押さえる位置を選んで「検索」を押してください。</div></div>
-  <p class="note">選んだ構成音をすべて含むコードを、適合度(コードの構成音のうち選んだ音が占める割合。最低音が根音なら加点)の高い順に並べます。コード名をタップすると構成音と3つのポジションを表示します。</p>
+  <p class="note">選んだ構成音をすべて含むコードを、適合度(コードの構成音のうち選んだ音が占める割合。最低音が根音なら加点)の高い順に並べます。各コードの主な押さえ方を3つ表示し、「もっと表示」でほかの形も出します。図をタップすると試聴、コード名をタップすると構成音を表示します。</p>
 </div>
 
 <script src="../lib/guitar.js"></script>
@@ -114,20 +120,22 @@ function search(){const ms=sel.map((_,s)=>midiOf(s)).filter(m=>m!=null);if(!ms.l
   const name=NN[r]+suf+(bass!==r?'/'+NN[bass]:'');out.push({r,suf,iv,cov,score,name,bass,bassRoot:bass===r})})
  out.sort((a,b)=>b.score-a.score);const top=out.slice(0,20);
  $('resTitle').textContent=`検索結果(${out.length}件${out.length>20?'中の上位20件':''})`;
- $('results').innerHTML=top.length?'<div class="res">'+top.map((c,i)=>`<button class="row" data-i="${i}"><span><span class="nm">${c.name}</span><br><span class="tn">${c.iv.map(x=>NN[(c.r+x)%12]).join(' ・ ')}</span></span><span class="mini">${(()=>{const v=vcache(c.r,c.iv,c.bass)[0];return v?diagram(v):''})()}</span><span class="pc">${Math.round(c.cov*100)}%<span class="meter"><i style="width:${Math.round(c.cov*100)}%"></i></span></span></button>`).join('')+'</div>':'<div class="empty">当てはまるコードが見つかりませんでした。</div>';
+ $('results').innerHTML=top.length?'<div class="res">'+top.map((c,i)=>`<div class="item"><button class="row" data-i="${i}"><span><span class="nm">${c.name}</span><br><span class="tn">${c.iv.map(x=>NN[(c.r+x)%12]).join(' ・ ')}</span></span><span class="pc">${Math.round(c.cov*100)}%<span class="meter"><i style="width:${Math.round(c.cov*100)}%"></i></span></span></button><div class="minis">${minis(vcache(c.r,c.iv,c.bass))}<button class="more" data-more="${i}">もっと表示</button></div></div>`).join('')+'</div>':'<div class="empty">当てはまるコードが見つかりませんでした。</div>';
  lastRes=top;lastPcs=pcs}
 let lastRes=[],lastPcs=[];
 $('search').onclick=search;
 $('clear').onclick=()=>{sel=[null,null,null,null,null,null];paint();$('results').innerHTML='<div class="empty">押さえる位置を選んで「検索」を押してください。</div>';$('resTitle').textContent='検索結果'};
+function minis(vs){return vs.length?vs.map(v=>`<button class="fig" data-v="${JSON.stringify(v.f)}" aria-label="試聴">${diagram(v)}<small>${v.f.includes(0)?'開放':v.lo+'f'}</small></button>`).join(''):'<span class="tn">押さえやすい形が見つかりませんでした。</span>'}
 $('results').onclick=e=>{const pb=e.target.closest('[data-v]');if(pb){strum(JSON.parse(pb.dataset.v));return}
+ const mb=e.target.closest('[data-more]');if(mb){const c=lastRes[+mb.dataset.more];const shown=new Set(vcache(c.r,c.iv,c.bass).map(v=>v.f.join()));
+  const extra=voicings(c.r,c.iv,c.bass,12,1).filter(v=>!shown.has(v.f.join())).slice(0,9);
+  mb.insertAdjacentHTML('beforebegin',extra.length?minis(extra):'<span class="tn">ほかの押さえ方は見つかりませんでした。</span>');mb.remove();return}
  const row=e.target.closest('.row');if(!row)return;const open=row.classList.contains('open');document.querySelectorAll('.row.open').forEach(r=>r.classList.remove('open'));document.querySelectorAll('.det').forEach(d=>d.remove());
  if(open)return;row.classList.add('open');const c=lastRes[+row.dataset.i];const d=document.createElement('div');d.className='det';d.innerHTML=detail(c);row.after(d)};
 
-/* ---------- detail: tones + 3 positions ---------- */
+/* ---------- detail: tones ---------- */
 function detail(c){const tones=c.iv.map(x=>`<span class="${lastPcs.includes((c.r+x)%12)?'hit':''}">${NN[(c.r+x)%12]}<small>${ivName(x,c.iv)}</small></span>`).join('');
- const vs=vcache(c.r,c.iv,c.bass);
- const pos=vs.length?vs.map(v=>`<figure>${diagram(v)}<button data-v="${JSON.stringify(v.f)}">試聴</button></figure>`).join(''):'<p class="tn">押さえやすい形が見つかりませんでした。</p>';
- return`<div class="tones">${tones}</div><div class="tn" style="margin-bottom:8px">赤枠は選んだ音です。下は${c.bassRoot?'根音':NN[c.bass]}を最低音にしたポジションです。</div><div class="pos">${pos}</div>`}
+ return`<div class="tones">${tones}</div><div class="tn">赤枠は選んだ音です。押さえ方は${c.bassRoot?'根音':NN[c.bass]}を最低音にした形で、図をタップすると試聴できます。</div>`}
 $('play').onclick=()=>strum(sel.map(v=>typeof v==='number'?v:-1));
 
 

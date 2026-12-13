@@ -183,7 +183,7 @@ function render(){const vs=viewSegs();
  if(!vs.length){$('used').innerHTML='';return}
  $('chartWrap').innerHTML=`<div class="chart">${vs.map((g,i)=>{const pr=(g.r-st.capo+12)%12;return`<button class="cell" data-i="${i}" data-t="${g.start}"><span class="n">${nm(pr,g.q)}</span><span class="d">${degName(g.r,g.q,st.key)}${st.capo?' ・実音 '+nm(g.r,g.q):''}</span><span class="t">${fmt(g.start)}</span></button>`}).join('')}</div>`;
  const cnt={};vs.forEach(g=>{const k=nm((g.r-st.capo+12)%12,g.q);cnt[k]=cnt[k]||{r:(g.r-st.capo+12)%12,q:g.q,d:0};cnt[k].d+=g.end-g.start});
- $('used').innerHTML=Object.entries(cnt).sort((a,b)=>b[1].d-a[1].d).map(([k,o])=>`<div>${k}${diagram(o.r,o.q)}<span class="cnt">${Math.round(o.d)}秒</span></div>`).join('');
+ $('used').innerHTML=Object.entries(cnt).sort((a,b)=>b[1].d-a[1].d).map(([k,o])=>`<div data-r="${o.r}" data-q="${o.q}" style="cursor:pointer">${k}${diagram(o.r,o.q)}<span class="cnt">${Math.round(o.d)}秒</span></div>`).join('');
  st.curIdx=-1;showAt(player.hidden?null:player.currentTime)}
 function showNow(g){if(!g){$('nowName').textContent='–';$('nowDg').innerHTML='';return}const pr=(g.r-st.capo+12)%12;$('nowName').textContent=nm(pr,g.q);$('nowSub').textContent=[degName(g.r,g.q,st.key),st.capo?'実音 '+nm(g.r,g.q):''].filter(Boolean).join(' ・ ');$('nowDg').innerHTML=diagram(pr,g.q)}
 function showAt(t){const vs=viewSegs();if(t==null){if(vs.length&&mic.on)showNow(vs[vs.length-1]);return}let idx=vs.findIndex(g=>t>=g.start&&t<g.end);if(idx===st.curIdx)return;st.curIdx=idx;
@@ -201,9 +201,11 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;stopMic();$(
   $('status').textContent=`${f.name}(${fmt(r.duration)})を解析しました。再生すると今のコードを追いかけます。`}
  catch(err){$('status').textContent='この形式は読み込めませんでした。mp3・m4a・wav をお試しください。';console.error(err)}
  e.target.value=''};
-player.ontimeupdate=()=>showAt(player.currentTime);
-const tick=()=>{if(!player.paused)showAt(player.currentTime);requestAnimationFrame(tick)};requestAnimationFrame(tick);
-$('chartWrap').onclick=e=>{const c=e.target.closest('.cell');if(!c||player.hidden)return;player.currentTime=+c.dataset.t+0.01;showAt(player.currentTime)};
+player.ontimeupdate=()=>{if(!player.paused)showAt(player.currentTime)};
+const tick=()=>{if(!player.paused&&!(st.hold&&performance.now()-st.hold<400))showAt(player.currentTime);requestAnimationFrame(tick)};requestAnimationFrame(tick);
+function pickIdx(i){const vs=viewSegs();const g=vs[i];if(!g)return;st.curIdx=i;document.querySelectorAll('.cell.cur').forEach(e=>e.classList.remove('cur'));const el=document.querySelector(`.cell[data-i="${i}"]`);if(el)el.classList.add('cur');showNow(g);if(window.innerWidth<800)$('nowName').scrollIntoView({block:'nearest',behavior:'smooth'})}
+$('chartWrap').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;const i=+c.dataset.i;if(!player.hidden){st.hold=performance.now();player.currentTime=+c.dataset.t+0.01}pickIdx(i)};
+$('used').onclick=e=>{const c=e.target.closest('[data-r]');if(!c)return;const g={r:(+c.dataset.r+st.capo)%12,q:c.dataset.q};document.querySelectorAll('.cell.cur').forEach(e=>e.classList.remove('cur'));st.curIdx=-2;showNow(g)};
 $('capo').onchange=e=>{st.capo=+e.target.value;render()};
 $('simple').onchange=e=>{st.simple=e.target.checked;render()};
 

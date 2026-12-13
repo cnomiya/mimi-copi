@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>逆引きコード検索</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday hobby practice
+   IDEA a fretboard you press with a finger, and a chord book that answers
+   PICTURE the input neck itself, large, with the pressed positions lit
+   COLOUR and TYPE rosewood neck, white ground, ink, signal red for pressed; Archivo
+   LAYOUT neck input on top, buttons, results list; detail opens under the picked result */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#a3a3a3);--line:light-dark(#d9d9d9,#333);--wood:light-dark(#3b2a20,#2a1e17);--red:light-dark(#e4002b,#ff4d6a);--soft:light-dark(#f4f4f4,#1b1b1b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:20px max(5vw,16px);max-width:1000px;margin:0 auto}
+h1{font:800 clamp(30px,5vw,44px)/1.05 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em;margin:0 0 6px;border-top:6px solid var(--ink);padding-top:12px}
+.lead{color:var(--mute);margin:0 0 14px;font-size:15px}
+.board{display:grid;grid-template-columns:28px 34px 30px repeat(12,minmax(0,1fr));background:var(--wood);border-radius:6px;padding:6px 6px 0;user-select:none}
+.board .h{color:#d8cfc2;font-size:13px;text-align:center;padding:2px 0 4px}
+.board .sl{color:#d8cfc2;font-size:13px;display:flex;align-items:center;justify-content:center}
+.cellb{height:40px;border:0;background:none;padding:0;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;color:#e9e2d6;font:700 13px Archivo,sans-serif}
+.cellb::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:#e9e2d6;opacity:.75}
+.cellb.fret{border-right:2px solid #8d8378}
+.cellb.open{border-right:6px solid #efe9df}
+.cellb.mute::before{display:none}
+.cellb span{position:relative;z-index:1;width:min(28px,94%);aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.cellb.mute span{color:#d8cfc2;font-size:18px;font-weight:400}
+.cellb.on span{background:var(--red);color:#fff}
+.cellb.mute.on span{background:#f4efe6;color:#1a120d}
+.cellb:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+.board .dots{grid-column:1/-1;display:grid;grid-template-columns:28px 34px 30px repeat(12,minmax(0,1fr));color:#d8cfc2;font-size:13px;text-align:center;padding:4px 0 6px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.btn{font:600 16px Archivo,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sel{font-size:15px;color:var(--mute);margin-top:10px;min-height:24px}
+.sel b{color:var(--ink)}
+h2{font:800 20px/1.2 Archivo,sans-serif;font-stretch:112%;margin:26px 0 10px}
+.res{border-top:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:10px 4px;cursor:pointer;font:inherit}
+.row .nm{font:800 22px/1.15 Archivo,sans-serif;font-stretch:112%}
+.row .tn{font-size:14px;color:var(--mute)}
+.row .pc{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter{height:4px;background:var(--line);border-radius:2px;margin-top:4px;width:100px}.meter i{display:block;height:100%;background:var(--red);border-radius:2px}
+.row.open{background:var(--soft)}
+.det{background:var(--soft);border-bottom:1px solid var(--line);padding:6px 12px 16px}
+.tones{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.tones span{border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--bg);font-size:15px}
+.tones span small{color:var(--mute);margin-left:4px}
+.tones span.hit{border-color:var(--red)}
+.pos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pos figure{margin:0;text-align:center}
+.pos svg{width:100%;max-width:150px;height:auto;color:var(--ink)}
+.pos button{font:600 14px Archivo,sans-serif;min-height:36px;padding:0 12px;border-radius:6px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.empty{color:var(--mute);border:1px dashed var(--line);border-radius:8px;padding:20px;text-align:center}
+.note{font-size:13px;color:var(--mute);margin-top:20px}
+</style></head><body>
+
+<div class="band">
+  <a href="../" style="color:inherit;font-size:14px">← mimi-copi</a>
+  <h1>逆引きコード検索</h1>
+  <p class="lead">押さえている位置からコード名を探します。分かる弦だけでも大丈夫です。ミュートする弦は×を選び、選ばなかった弦は「分からない」として扱います。</p>
+  <div class="board" id="board" role="grid" aria-label="押さえる位置の入力"></div>
+  <div class="ctl">
+    <button class="btn pri" id="search">検索</button>
+    <button class="btn" id="play">試聴</button>
+    <button class="btn" id="clear">クリア</button>
+  </div>
+  <div class="sel" id="sel"></div>
+</div>
+
+<div class="band">
+  <h2 id="resTitle">検索結果</h2>
+  <div id="results"><div class="empty">押さえる位置を選んで「検索」を押してください。</div></div>
+  <p class="note">選んだ構成音をすべて含むコードを、適合度(コードの構成音のうち選んだ音が占める割合。最低音が根音なら加点)の高い順に並べます。コード名をタップすると構成音と3つのポジションを表示します。</p>
+</div>
+
+<script>
+{
+const NN=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const OPEN=[64,59,55,50,45,40]; // index 0 = 1st string (high E)
+const NF=12;
+const QS=[
+ ['',[0,4,7]],['m',[0,3,7]],['7',[0,4,7,10]],['M7',[0,4,7,11]],['m7',[0,3,7,10]],['mM7',[0,3,7,11]],
+ ['6',[0,4,7,9]],['m6',[0,3,7,9]],['sus4',[0,5,7]],['sus2',[0,2,7]],['7sus4',[0,5,7,10]],
+ ['dim',[0,3,6]],['dim7',[0,3,6,9]],['m7(♭5)',[0,3,6,10]],['aug',[0,4,8]],['7(♯5)',[0,4,8,10]],
+ ['add9',[0,4,7,2]],['madd9',[0,3,7,2]],['9',[0,4,7,10,2]],['M9',[0,4,7,11,2]],['m9',[0,3,7,10,2]],
+ ['6(9)',[0,4,7,9,2]],['7(♭9)',[0,4,7,10,1]],['7(♯9)',[0,4,7,10,3]],['7(13)',[0,4,7,10,9]],['m7(11)',[0,3,7,10,5]],['5',[0,7]]];
+function ivName(iv,set){if(iv===0)return'R';if(iv===1)return'♭9';if(iv===2)return'9';if(iv===3)return set.includes(4)?'♯9':'m3';if(iv===4)return'3';
+ if(iv===5)return set.includes(3)||set.includes(4)?'11':'4';if(iv===6)return'♭5';if(iv===7)return'5';if(iv===8)return'♯5';
+ if(iv===9)return set.includes(10)?'13':(set.includes(6)&&set.includes(3)?'♭♭7':'6');if(iv===10)return'♭7';return'7'}
+const $=id=>document.getElementById(id);
+let sel=['x',3,2,0,1,0].reverse(); // 1st..6th string: example C (x32010)
+// sel[i]: null = unknown, 'x' = mute, number = fret
+
+/* ---------- board ---------- */
+function buildBoard(){let h='<div class="h"></div><div class="h">×</div><div class="h">開放</div>';for(let f=1;f<=NF;f++)h+=`<div class="h">${f}</div>`;
+ for(let s=0;s<6;s++){h+=`<div class="sl">${s+1}</div>`;h+=`<button class="cellb mute" data-s="${s}" data-f="x" aria-label="${s+1}弦 ミュート"><span>×</span></button>`;
+  for(let f=0;f<=NF;f++)h+=`<button class="cellb ${f===0?'open':'fret'}" data-s="${s}" data-f="${f}" aria-label="${s+1}弦 ${f?f+'フレット':'開放'}"><span></span></button>`}
+ h+='<div class="dots"><span></span><span></span><span></span>'+Array.from({length:NF},(_,i)=>`<span>${[3,5,7,9].includes(i+1)?'●':i+1===12?'●●':''}</span>`).join('')+'</div>';
+ $('board').innerHTML=h;paint()}
+function midiOf(s){const v=sel[s];return typeof v==='number'?OPEN[s]+v:null}
+function paint(){document.querySelectorAll('.cellb').forEach(b=>{const s=+b.dataset.s,f=b.dataset.f;const v=sel[s];const on=f==='x'?v==='x':v===+f&&typeof v==='number';b.classList.toggle('on',on);
+  const sp=b.querySelector('span');if(f!=='x')sp.textContent=on?NN[(OPEN[s]+(+f))%12]:''});
+ const parts=[];for(let s=5;s>=0;s--){const v=sel[s];parts.push(v===null?'?':v==='x'?'×':v)}
+ const ms=[...new Set(sel.map((_,s)=>midiOf(s)).filter(m=>m!=null).map(m=>m%12))];
+ $('sel').innerHTML=`6弦→1弦: <b>${parts.join(' ')}</b>${ms.length?' ・ 構成音: <b>'+ms.map(p=>NN[p]).join(' ')+'</b>':''}`}
+$('board').onclick=e=>{const b=e.target.closest('.cellb');if(!b)return;const s=+b.dataset.s,f=b.dataset.f==='x'?'x':+b.dataset.f;sel[s]=sel[s]===f?null:f;paint()};
+
+/* ---------- search ---------- */
+function search(){const ms=sel.map((_,s)=>midiOf(s)).filter(m=>m!=null);if(!ms.length){$('results').innerHTML='<div class="empty">押さえる弦を1本以上選んでください。</div>';return}
+ const pcs=[...new Set(ms.map(m=>m%12))],bass=Math.min(...ms)%12;const out=[];
+ for(let r=0;r<12;r++)QS.forEach(([suf,iv],qi)=>{const cp=iv.map(i=>(r+i)%12);if(!pcs.every(p=>cp.includes(p)))return;
+  const cov=pcs.length/cp.length;let score=cov+(bass===r?0.04:0)-qi*0.004-(suf==='5'&&pcs.length<2?1:0);
+  const name=NN[r]+suf+(bass!==r?'/'+NN[bass]:'');out.push({r,suf,iv,cov,score,name,bassRoot:bass===r})})
+ out.sort((a,b)=>b.score-a.score);const top=out.slice(0,20);
+ $('resTitle').textContent=`検索結果(${out.length}件${out.length>20?'中の上位20件':''})`;
+ $('results').innerHTML=top.length?'<div class="res">'+top.map((c,i)=>`<button class="row" data-i="${i}"><span><span class="nm">${c.name}</span><br><span class="tn">${c.iv.map(x=>NN[(c.r+x)%12]).join(' ・ ')}</span></span><span class="pc">${Math.round(c.cov*100)}%<span class="meter"><i style="width:${Math.round(c.cov*100)}%"></i></span></span></button>`).join('')+'</div>':'<div class="empty">当てはまるコードが見つかりませんでした。</div>';
+ lastRes=top;lastPcs=pcs}
+let lastRes=[],lastPcs=[];
+$('search').onclick=search;
+$('clear').onclick=()=>{sel=[null,null,null,null,null,null];paint();$('results').innerHTML='<div class="empty">押さえる位置を選んで「検索」を押してください。</div>';$('resTitle').textContent='検索結果'};
+$('results').onclick=e=>{const pb=e.target.closest('[data-v]');if(pb){strum(JSON.parse(pb.dataset.v));return}
+ const row=e.target.closest('.row');if(!row)return;const open=row.classList.contains('open');document.querySelectorAll('.row.open').forEach(r=>r.classList.remove('open'));document.querySelectorAll('.det').forEach(d=>d.remove());
+ if(open)return;row.classList.add('open');const c=lastRes[+row.dataset.i];const d=document.createElement('div');d.className='det';d.innerHTML=detail(c);row.after(d)};
+
+/* ---------- detail: tones + 3 positions ---------- */
+function detail(c){const tones=c.iv.map(x=>`<span class="${lastPcs.includes((c.r+x)%12)?'hit':''}">${NN[(c.r+x)%12]}<small>${ivName(x,c.iv)}</small></span>`).join('');
+ const vs=voicings(c.r,c.iv);
+ const pos=vs.length?vs.map(v=>`<figure>${diagram(v)}<button data-v="${JSON.stringify(v.f)}">試聴</button></figure>`).join(''):'<p class="tn">押さえやすい形が見つかりませんでした。</p>';
+ return`<div class="tones">${tones}</div><div class="tn" style="margin-bottom:8px">赤枠は選んだ音です。下は根音を最低音にしたポジションです。</div><div class="pos">${pos}</div>`}
+function voicings(root,iv){const pcs=iv.map(i=>(root+i)%12);const opt=iv.length>=4?[(root+7)%12]:[];const need=pcs.filter(p=>!opt.includes(p));const found=[];
+ for(let b=0;b<=10;b++){const cand=[];for(let s=0;s<6;s++){const c=b<=3?[-1,0]:[-1];for(let f=Math.max(1,b);f<=b+3;f++)c.push(f);cand.push([...new Set(c)])}
+  const cur=new Array(6);(function rec(s){if(s<0){eval1(cur,b);return}for(const f of cand[s]){cur[s]=f;rec(s-1)}})(5)}
+ function eval1(f,b){const snd=[];for(let s=5;s>=0;s--)if(f[s]>=0)snd.push(s);if(snd.length<Math.min(4,pcs.length+1)&&!(iv.length===2&&snd.length>=2))return;
+  const low=snd[0];if((OPEN[low]+f[low])%12!==root)return;
+  for(let k=0;k<snd.length-1;k++)if(snd[k]-snd[k+1]!==1)return; // no muted string inside
+  const got=new Set(snd.map(s=>(OPEN[s]+f[s])%12));if(!need.every(p=>got.has(p)))return;if([...got].some(p=>!pcs.includes(p)))return;
+  const fr=snd.map(s=>f[s]).filter(x=>x>0);const lo=fr.length?Math.min(...fr):0,hi=fr.length?Math.max(...fr):0;if(hi-lo>3)return;
+  const barre=fr.filter(x=>x===lo).length>1;if(barre){let bs=-1;for(let s=5;s>=0;s--)if(f[s]===lo){bs=s;break}for(let s=bs-1;s>=0;s--)if(f[s]===0)return}const fingers=barre?1+fr.filter(x=>x!==lo).length:fr.length;if(fingers>4)return;
+  const opens=snd.filter(s=>f[s]===0).length;const cost=(hi>4&&opens?1.5:0)+lo*0.15+(hi-lo)*0.4+(6-snd.length)*0.6+(barre?0.3:0)+(pcs.length-got.size)*0.8;
+  found.push({f:f.slice(),lo:fr.length?lo:0,cost})}
+ found.sort((a,b)=>a.cost-b.cost);const pick=[];for(const v of found){if(pick.some(p=>Math.abs(p.lo-v.lo)<3||p.f.join()===v.f.join()))continue;pick.push(v);if(pick.length===3)break}
+ return pick.sort((a,b)=>a.lo-b.lo)}
+function diagram(v){const f=v.f,fr=f.filter(x=>x>0),hi=fr.length?Math.max(...fr):0,lo=fr.length?Math.min(...fr):1;const start=hi<=4?1:lo;
+ const W=130,H=150,x0=20,y0=26,sx=(W-36)/5,sy=24;let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+ s+=start===1?`<rect x="${x0}" y="${y0-4}" width="${sx*5}" height="5" fill="currentColor"/>`:`<text x="${x0-5}" y="${y0+sy*.65}" font-size="12" text-anchor="end" fill="currentColor">${start}</text>`;
+ for(let i=0;i<=4;i++)s+=`<line x1="${x0}" x2="${x0+sx*5}" y1="${y0+i*sy}" y2="${y0+i*sy}" stroke="currentColor" opacity=".55"/>`;
+ for(let i=0;i<6;i++)s+=`<line x1="${x0+i*sx}" x2="${x0+i*sx}" y1="${y0}" y2="${y0+4*sy}" stroke="currentColor" stroke-width="1.3"/>`;
+ const barre=fr.filter(x=>x===lo).length>1&&lo>0;if(barre){const ss=[];for(let s6=5;s6>=0;s6--)if(f[s6]===lo)ss.push(5-s6);s+=`<rect x="${x0+ss[0]*sx-7}" y="${y0+(lo-start)*sy+sy/2-7}" width="${(ss[ss.length-1]-ss[0])*sx+14}" height="14" rx="7" fill="var(--red)"/>`}
+ for(let s6=5;s6>=0;s6--){const x=x0+(5-s6)*sx,v6=f[s6];if(v6<0)s+=`<text x="${x}" y="${y0-9}" font-size="13" text-anchor="middle" fill="currentColor">×</text>`;else if(v6===0)s+=`<circle cx="${x}" cy="${y0-13}" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/>`;else s+=`<circle cx="${x}" cy="${y0+(v6-start)*sy+sy/2}" r="7.5" fill="var(--red)"/>`}
+ return s+'</svg>'}
+
+/* ---------- sound ---------- */
+let ac=null;
+function strum(frets){try{if(!ac){const AC=window.AudioContext||window.webkitAudioContext;ac=new AC()}ac.resume();
+ const now=ac.currentTime+0.03;let k=0;for(let s=5;s>=0;s--){const f=frets[s];if(typeof f!=='number'||f<0)continue;pluck(440*2**((OPEN[s]+f-69)/12),now+k*0.035);k++}
+ if(!k)$('sel').textContent='鳴らす弦が選ばれていません。'}catch(e){console.error(e)}}
+function pluck(freq,t){const sr=ac.sampleRate,len=Math.floor(sr*2.2),buf=ac.createBuffer(1,len,sr),d=buf.getChannelData(0);
+ const n=Math.max(2,Math.round(sr/freq));const line=new Float32Array(n);for(let i=0;i<n;i++)line[i]=Math.random()*2-1;
+ let p=0;for(let i=0;i<len;i++){const nx=(p+1)%n;const v=line[p];d[i]=v;line[p]=0.996*0.5*(v+line[nx]);p=nx}
+ const src=ac.createBufferSource();src.buffer=buf;const g=ac.createGain();g.gain.value=0.22;src.connect(g);g.connect(ac.destination);src.start(t)}
+$('play').onclick=()=>strum(sel.map(v=>typeof v==='number'?v:-1));
+
+buildBoard();search();
+window.__f={search,voicings,get sel(){return sel},set sel(v){sel=v;paint()}};
+}
+</script>
+</body></html>
